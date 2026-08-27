@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resumos de E-mail por IA</title>
+  <style>
+    :root{--bg:#0f172a;--panel:#1e293b;--bubble-user:#2563eb;--bubble-bot:#334155;--text:#e2e8f0;--muted:#94a3b8;--accent:#22c55e;}
+    *{box-sizing:border-box;}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex;justify-content:center;align-items:center;min-height:100vh;padding:16px;}
+    .chat{width:100%;max-width:480px;height:90vh;max-height:720px;background:var(--panel);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.4);}
+    .header{padding:16px 20px;background:#111827;border-bottom:1px solid #334155;}
+    .header h1{margin:0;font-size:16px;} .header p{margin:4px 0 0;font-size:12px;color:var(--muted);}
+    .messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;}
+    .bubble{max-width:85%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;}
+    .bubble.user{align-self:flex-end;background:var(--bubble-user);border-bottom-right-radius:4px;}
+    .bubble.bot{align-self:flex-start;background:var(--bubble-bot);border-bottom-left-radius:4px;}
+    .bubble.typing{color:var(--muted);font-style:italic;}
+    .composer{display:flex;gap:8px;padding:12px;border-top:1px solid #334155;background:#111827;}
+    .composer input{flex:1;padding:12px 14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:var(--text);font-size:14px;outline:none;}
+    .composer button{padding:0 18px;border:none;border-radius:10px;background:var(--accent);color:#06210f;font-weight:600;cursor:pointer;font-size:14px;}
+    .composer button:disabled{opacity:.5;cursor:not-allowed;}
+  </style>
+</head>
+<body>
+  <div class="chat">
+    <div class="header">
+      <h1>Resumos de E-mail por IA</h1>
+      <p>Peça um resumo dos seus e-mails não lidos.</p>
+    </div>
+    <div class="messages" id="messages">
+      <div class="bubble bot">Olá! Envie qualquer mensagem (ex.: "resuma meus e-mails") para receber o resumo dos seus e-mails não lidos.</div>
+    </div>
+    <form class="composer" id="composer">
+      <input id="input" type="text" placeholder="Digite sua mensagem..." autocomplete="off" />
+      <button type="submit" id="send">Enviar</button>
+    </form>
+  </div>
+  <script>
+    const WEBHOOK_URL = "https://pachecoalves.app.n8n.cloud/webhook/email-summary-chat";
+    const messagesEl = document.getElementById("messages");
+    const form = document.getElementById("composer");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+    function addBubble(text, who, extraClass){
+      const div = document.createElement("div");
+      div.className = "bubble " + who + (extraClass ? " " + extraClass : "");
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if(!text) return;
+      addBubble(text, "user");
+      input.value = "";
+      sendBtn.disabled = true;
+      const typing = addBubble("Gerando resumo...", "bot", "typing");
+      try{
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chatInput: text }),
+        });
+        const raw = await res.text();
+        let reply = raw;
+        try { const data = JSON.parse(raw); reply = data.reply || data.output || raw; } catch(_){}
+        typing.remove();
+        addBubble(reply || "(sem resposta)", "bot");
+      }catch(err){
+        typing.remove();
+        addBubble("Erro ao contatar o servidor: " + err.message, "bot");
+      }finally{
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
